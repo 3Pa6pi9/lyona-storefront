@@ -2,23 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { db } from "../../lib/firebase";
-import { collection, getDocs, doc, deleteDoc, addDoc, serverTimestamp } from "firebase/firestore";
+import { collection, getDocs, doc, deleteDoc, writeBatch, serverTimestamp } from "firebase/firestore";
 import { Search, Plus, AlertTriangle, ArrowUpRight, PackageSearch, Trash2, Edit, Database } from "lucide-react";
 import AddMaterialModal from "../../components/AddMaterialModal";
 
 const B2B_CATALOG = [
-  { name: "Dangote PPC 32.5R", sku: "CEM-D32", category: "Cement & PPC", price: 8.50, unit: "Bags (50kg)", stock: 1200, minStock: 200, description: "Standard Portland Pozzolana Cement for general purpose construction.", imageUrl: "" },
-  { name: "Messebo PPC Cement", sku: "CEM-M32", category: "Cement & PPC", price: 8.25, unit: "Bags (50kg)", stock: 800, minStock: 150, description: "High-quality PPC cement, excellent for masonry and plastering.", imageUrl: "" },
-  { name: "Derba OPC 42.5N", sku: "CEM-O42", category: "Cement & PPC", price: 10.00, unit: "Bags (50kg)", stock: 450, minStock: 100, description: "Ordinary Portland Cement for high-strength structural concrete.", imageUrl: "" },
-  { name: "AmanZone Structural Steel 12mm", sku: "STL-A12", category: "Steel & Rebar", price: 12.50, unit: "Pieces (pcs)", stock: 350, minStock: 50, description: "High yield ribbed rebar for concrete reinforcement.", imageUrl: "" },
-  { name: "AmanZone Structural Steel 16mm", sku: "STL-A16", category: "Steel & Rebar", price: 18.00, unit: "Pieces (pcs)", stock: 200, minStock: 40, description: "Heavy-duty structural rebar.", imageUrl: "" },
-  { name: "Galvanized Corrugated Iron Sheet (G32)", sku: "STL-CIS", category: "Steel & Rebar", price: 22.00, unit: "Sheets", stock: 600, minStock: 100, description: "Roofing sheets, highly resistant to rust and weathering.", imageUrl: "" },
-  { name: "PPR Pipe 25mm (PN16)", sku: "PPR-25M", category: "Plumbing & PPR Pipes", price: 4.50, unit: "Meters (m)", stock: 1000, minStock: 200, description: "Standard hot and cold water plumbing pipe.", imageUrl: "" },
-  { name: "PPR Pipe 32mm (PN20)", sku: "PPR-32M", category: "Plumbing & PPR Pipes", price: 6.75, unit: "Meters (m)", stock: 850, minStock: 150, description: "High-pressure plumbing pipe for commercial use.", imageUrl: "" },
-  { name: "SikaCeram-200 (Tile Adhesive)", sku: "CHM-SC200", category: "Construction Chemicals", price: 15.00, unit: "Bags (50kg)", stock: 120, minStock: 30, description: "High-performance, water-resistant tile adhesive.", imageUrl: "" },
-  { name: "Waterproofing Bitumen Emulsion", sku: "CHM-BTM", category: "Construction Chemicals", price: 45.00, unit: "Gallons (gal)", stock: 60, minStock: 15, description: "Liquid waterproofing for foundations and roofs.", imageUrl: "" },
-  { name: "Premium MDF Sheet (18mm)", sku: "WD-MDF18", category: "Wood & MDF Sheets", price: 35.00, unit: "Sheets", stock: 150, minStock: 40, description: "Medium-density fibreboard for cabinetry and furniture.", imageUrl: "" },
-  { name: "Porcelain Floor Tiles 60x60", sku: "FIN-PT60", category: "Finishing & Tiles", price: 14.00, unit: "Pieces (pcs)", stock: 4000, minStock: 500, description: "Heavy traffic floor tiles, matte finish.", imageUrl: "" }
+  { name: "Dangote PPC 32.5R", sku: "CEM-D32", category: "Cement & PPC", price: 8.50, unit: "Bags (50kg)", stock: 1200, minStock: 200, description: "Standard Portland Pozzolana Cement.", imageUrl: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=500&q=80" },
+  { name: "Messebo PPC Cement", sku: "CEM-M32", category: "Cement & PPC", price: 8.25, unit: "Bags (50kg)", stock: 800, minStock: 150, description: "High-quality PPC cement.", imageUrl: "https://images.unsplash.com/photo-1589939705384-5185137a7f0f?w=500&q=80" },
+  { name: "AmanZone Structural Steel 12mm", sku: "STL-A12", category: "Steel & Rebar", price: 12.50, unit: "Pieces (pcs)", stock: 350, minStock: 50, description: "High yield ribbed rebar.", imageUrl: "https://images.unsplash.com/photo-1518501252119-9154a32c45e5?w=500&q=80" },
+  { name: "Galvanized Iron Sheet (G32)", sku: "STL-CIS", category: "Steel & Rebar", price: 22.00, unit: "Sheets", stock: 600, minStock: 100, description: "Roofing sheets, highly resistant to rust.", imageUrl: "https://images.unsplash.com/photo-1622322896576-068305c1157c?w=500&q=80" },
+  { name: "PPR Pipe 25mm (PN16)", sku: "PPR-25M", category: "Plumbing & PPR Pipes", price: 4.50, unit: "Meters (m)", stock: 1000, minStock: 200, description: "Standard hot and cold water plumbing pipe.", imageUrl: "https://images.unsplash.com/photo-1607584164188-75cce92290f9?w=500&q=80" },
+  { name: "SikaCeram-200", sku: "CHM-SC200", category: "Construction Chemicals", price: 15.00, unit: "Bags (50kg)", stock: 120, minStock: 30, description: "Water-resistant tile adhesive.", imageUrl: "https://images.unsplash.com/photo-1585244583162-421b106f2e96?w=500&q=80" },
+  { name: "Premium MDF Sheet (18mm)", sku: "WD-MDF18", category: "Wood & MDF Sheets", price: 35.00, unit: "Sheets", stock: 150, minStock: 40, description: "Medium-density fibreboard.", imageUrl: "https://images.unsplash.com/photo-1549448858-a51dbf3db3e8?w=500&q=80" },
+  { name: "Porcelain Floor Tiles 60x60", sku: "FIN-PT60", category: "Finishing & Tiles", price: 14.00, unit: "Pieces (pcs)", stock: 4000, minStock: 500, description: "Heavy traffic floor tiles, matte finish.", imageUrl: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=500&q=80" }
 ];
 
 export default function AdminDashboard() {
@@ -59,22 +55,28 @@ export default function AdminDashboard() {
     }
   }
 
-  // The Magic Injection Function
+  // The New Atomic Batch Injection
   async function handleInjectCatalog() {
-    if (!window.confirm("This will inject the B2B catalog directly into your Firebase database. Proceed?")) return;
+    if (!window.confirm("This will inject the B2B catalog directly into Firebase. Proceed?")) return;
     setIsInjecting(true);
     try {
-      for (const item of B2B_CATALOG) {
-        await addDoc(collection(db, "products"), {
+      const batch = writeBatch(db);
+      
+      B2B_CATALOG.forEach((item) => {
+        const newDocRef = doc(collection(db, "products")); // Create a new unique reference
+        batch.set(newDocRef, {
           ...item,
           createdAt: serverTimestamp(),
         });
-      }
-      await fetchInventory(); // Refresh the table automatically
+      });
+
+      await batch.commit(); // Send everything in exactly one network request!
+      
+      await fetchInventory();
       alert("Database successfully populated! The table is now up to date.");
     } catch (error) {
       console.error("Injection failed:", error);
-      alert("Injection failed. Check your Firebase rules and config.");
+      alert("Injection failed. Check your Firebase rules.");
     } finally {
       setIsInjecting(false);
     }
@@ -125,7 +127,6 @@ export default function AdminDashboard() {
             />
           </div>
           <div className="flex gap-3 w-full sm:w-auto">
-            {/* The New Injection Button */}
             <button 
               onClick={handleInjectCatalog} 
               disabled={isInjecting}
@@ -196,18 +197,9 @@ export default function AdminDashboard() {
               </tbody>
             </table>
           )}
-          {!loading && inventory.length === 0 && (
-            <div className="p-12 text-center text-slate-500 font-medium">No inventory found. Click "Auto-Fill Database" to populate.</div>
-          )}
         </div>
       </div>
-
-      {isModalOpen && (
-        <AddMaterialModal 
-          onClose={() => setIsModalOpen(false)} 
-          onSuccess={fetchInventory} 
-        />
-      )}
+      {isModalOpen && <AddMaterialModal onClose={() => setIsModalOpen(false)} onSuccess={fetchInventory} />}
     </div>
   );
 }
