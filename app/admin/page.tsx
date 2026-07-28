@@ -2,17 +2,32 @@
 
 import { useEffect, useState } from "react";
 import { db } from "../../lib/firebase";
-import { collection, getDocs, doc, deleteDoc } from "firebase/firestore";
-import { Search, Plus, AlertTriangle, ArrowUpRight, PackageSearch, Trash2, Edit } from "lucide-react";
+import { collection, getDocs, doc, deleteDoc, addDoc, serverTimestamp } from "firebase/firestore";
+import { Search, Plus, AlertTriangle, ArrowUpRight, PackageSearch, Trash2, Edit, Database } from "lucide-react";
 import AddMaterialModal from "../../components/AddMaterialModal";
+
+const B2B_CATALOG = [
+  { name: "Dangote PPC 32.5R", sku: "CEM-D32", category: "Cement & PPC", price: 8.50, unit: "Bags (50kg)", stock: 1200, minStock: 200, description: "Standard Portland Pozzolana Cement for general purpose construction.", imageUrl: "" },
+  { name: "Messebo PPC Cement", sku: "CEM-M32", category: "Cement & PPC", price: 8.25, unit: "Bags (50kg)", stock: 800, minStock: 150, description: "High-quality PPC cement, excellent for masonry and plastering.", imageUrl: "" },
+  { name: "Derba OPC 42.5N", sku: "CEM-O42", category: "Cement & PPC", price: 10.00, unit: "Bags (50kg)", stock: 450, minStock: 100, description: "Ordinary Portland Cement for high-strength structural concrete.", imageUrl: "" },
+  { name: "AmanZone Structural Steel 12mm", sku: "STL-A12", category: "Steel & Rebar", price: 12.50, unit: "Pieces (pcs)", stock: 350, minStock: 50, description: "High yield ribbed rebar for concrete reinforcement.", imageUrl: "" },
+  { name: "AmanZone Structural Steel 16mm", sku: "STL-A16", category: "Steel & Rebar", price: 18.00, unit: "Pieces (pcs)", stock: 200, minStock: 40, description: "Heavy-duty structural rebar.", imageUrl: "" },
+  { name: "Galvanized Corrugated Iron Sheet (G32)", sku: "STL-CIS", category: "Steel & Rebar", price: 22.00, unit: "Sheets", stock: 600, minStock: 100, description: "Roofing sheets, highly resistant to rust and weathering.", imageUrl: "" },
+  { name: "PPR Pipe 25mm (PN16)", sku: "PPR-25M", category: "Plumbing & PPR Pipes", price: 4.50, unit: "Meters (m)", stock: 1000, minStock: 200, description: "Standard hot and cold water plumbing pipe.", imageUrl: "" },
+  { name: "PPR Pipe 32mm (PN20)", sku: "PPR-32M", category: "Plumbing & PPR Pipes", price: 6.75, unit: "Meters (m)", stock: 850, minStock: 150, description: "High-pressure plumbing pipe for commercial use.", imageUrl: "" },
+  { name: "SikaCeram-200 (Tile Adhesive)", sku: "CHM-SC200", category: "Construction Chemicals", price: 15.00, unit: "Bags (50kg)", stock: 120, minStock: 30, description: "High-performance, water-resistant tile adhesive.", imageUrl: "" },
+  { name: "Waterproofing Bitumen Emulsion", sku: "CHM-BTM", category: "Construction Chemicals", price: 45.00, unit: "Gallons (gal)", stock: 60, minStock: 15, description: "Liquid waterproofing for foundations and roofs.", imageUrl: "" },
+  { name: "Premium MDF Sheet (18mm)", sku: "WD-MDF18", category: "Wood & MDF Sheets", price: 35.00, unit: "Sheets", stock: 150, minStock: 40, description: "Medium-density fibreboard for cabinetry and furniture.", imageUrl: "" },
+  { name: "Porcelain Floor Tiles 60x60", sku: "FIN-PT60", category: "Finishing & Tiles", price: 14.00, unit: "Pieces (pcs)", stock: 4000, minStock: 500, description: "Heavy traffic floor tiles, matte finish.", imageUrl: "" }
+];
 
 export default function AdminDashboard() {
   const [inventory, setInventory] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
+  const [isInjecting, setIsInjecting] = useState(false);
 
-  // Fetch data from Firebase
   async function fetchInventory() {
     setLoading(true);
     try {
@@ -26,19 +41,15 @@ export default function AdminDashboard() {
     }
   }
 
-  // Initial load
   useEffect(() => {
     fetchInventory();
   }, []);
 
-  // Database Delete Function
   async function handleDelete(id: string, name: string) {
     if (!window.confirm(`Are you sure you want to permanently delete ${name}?`)) return;
-    
     setIsDeleting(id);
     try {
       await deleteDoc(doc(db, "products", id));
-      // Update the UI instantly without needing a full page reload
       setInventory(inventory.filter(item => item.id !== id));
     } catch (error) {
       console.error("Error deleting document: ", error);
@@ -48,7 +59,27 @@ export default function AdminDashboard() {
     }
   }
 
-  // Dashboard Stats Calculations
+  // The Magic Injection Function
+  async function handleInjectCatalog() {
+    if (!window.confirm("This will inject the B2B catalog directly into your Firebase database. Proceed?")) return;
+    setIsInjecting(true);
+    try {
+      for (const item of B2B_CATALOG) {
+        await addDoc(collection(db, "products"), {
+          ...item,
+          createdAt: serverTimestamp(),
+        });
+      }
+      await fetchInventory(); // Refresh the table automatically
+      alert("Database successfully populated! The table is now up to date.");
+    } catch (error) {
+      console.error("Injection failed:", error);
+      alert("Injection failed. Check your Firebase rules and config.");
+    } finally {
+      setIsInjecting(false);
+    }
+  }
+
   const totalItems = inventory.length;
   const lowStockItems = inventory.filter(item => item.stock < 50).length;
   const totalValue = inventory.reduce((acc, item) => acc + (item.price * item.stock), 0);
@@ -56,7 +87,6 @@ export default function AdminDashboard() {
   return (
     <div className="max-w-7xl mx-auto space-y-8 animate-in fade-in duration-300">
       
-      {/* Analytics Row */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-start justify-between">
           <div>
@@ -83,10 +113,8 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Main Data Table Area */}
       <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
         
-        {/* Table Header & Controls */}
         <div className="p-6 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4">
           <div className="relative w-full sm:w-96">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
@@ -96,16 +124,26 @@ export default function AdminDashboard() {
               className="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0f3b5f]/20 focus:border-[#0f3b5f] text-sm" 
             />
           </div>
-          <button 
-            onClick={() => setIsModalOpen(true)} 
-            className="w-full sm:w-auto bg-[#f08a1c] hover:bg-[#d67814] text-white px-5 py-2.5 rounded-lg font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
-          >
-            <Plus size={18} />
-            Add Material
-          </button>
+          <div className="flex gap-3 w-full sm:w-auto">
+            {/* The New Injection Button */}
+            <button 
+              onClick={handleInjectCatalog} 
+              disabled={isInjecting}
+              className="w-full sm:w-auto bg-blue-100 hover:bg-blue-200 text-blue-800 px-5 py-2.5 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+            >
+              <Database size={18} />
+              {isInjecting ? "Injecting Data..." : "Auto-Fill Database"}
+            </button>
+            <button 
+              onClick={() => setIsModalOpen(true)} 
+              className="w-full sm:w-auto bg-[#f08a1c] hover:bg-[#d67814] text-white px-5 py-2.5 rounded-lg font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
+            >
+              <Plus size={18} />
+              Add Material
+            </button>
+          </div>
         </div>
 
-        {/* Inventory List */}
         <div className="overflow-x-auto min-h-[300px]">
           {loading ? (
             <div className="flex items-center justify-center h-48 text-slate-500 font-bold">Syncing with database...</div>
@@ -159,12 +197,11 @@ export default function AdminDashboard() {
             </table>
           )}
           {!loading && inventory.length === 0 && (
-            <div className="p-12 text-center text-slate-500 font-medium">No inventory found. Click "Add Material" to populate database.</div>
+            <div className="p-12 text-center text-slate-500 font-medium">No inventory found. Click "Auto-Fill Database" to populate.</div>
           )}
         </div>
       </div>
 
-      {/* Add Material Modal Wrapper */}
       {isModalOpen && (
         <AddMaterialModal 
           onClose={() => setIsModalOpen(false)} 
